@@ -44,13 +44,6 @@ function Arrow({ down = false }: { down?: boolean }) {
     </svg>
   )
 }
-function Play() {
-  return (
-    <svg width="17" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden>
-      <path d="M4 2 16 9 4 16Z" />
-    </svg>
-  )
-}
 function Wave() {
   return (
     <span className="wave" aria-hidden>
@@ -104,14 +97,12 @@ function App() {
   const [load, setLoad] = useState(0)
   const [idx, setIdx] = useState(0)
   const [sound, setSound] = useState(false)
-  const [overlay, setOverlay] = useState<'menu' | 'film' | null>(null)
+  const [overlay, setOverlay] = useState<'menu' | null>(null)
   const [error, setError] = useState('')
   const [caption, setCaption] = useState(0)
-  const [filmError, setFilmError] = useState(false)
   const [control, setControl] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const desired = useRef(0)
-  const savedSound = useRef(false)
   const chosen = mode !== 'choice'
   const opening = !chosen || mode === 'loading'
   const prepared = useRef(false)
@@ -134,7 +125,7 @@ function App() {
     c.time = c.power = c.drag = 0
     c.show = false
     window.scrollTo(0, 0)
-    if (mode !== 'fallback') setMode('choice')
+    setMode('choice')
     desired.current = 0
     soundSwitch(false)
     setIdx(0)
@@ -151,17 +142,7 @@ function App() {
     })
   }
   function close() {
-    if (overlay === 'film' && savedSound.current) {
-      soundSwitch(true)
-      savedSound.current = false
-    }
     setOverlay(null)
-  }
-  function film() {
-    savedSound.current = sound
-    if (sound) soundSwitch(false)
-    setFilmError(false)
-    setOverlay('film')
   }
   function start(i = 0) {
     close()
@@ -420,11 +401,6 @@ function App() {
           style={{ cursor: control ? 'pointer' : idx === 4 || idx === 5 ? 'grab' : 'auto' }}
           aria-label="Three-dimensional CORE AVL venue"
         />
-        <svg width="0" height="0" aria-hidden>
-          <filter id="stageLight" colorInterpolationFilters="sRGB">
-            <feColorMatrix values="0 .25 .75 0 0  1 .16 -.16 0 0  .92 .04 .04 0 0  0 0 0 1 0" />
-          </filter>
-        </svg>
         <div className="shade" />
         {!opening && <header>
           <button className="brand" onClick={home} aria-label="CORE AVL home">
@@ -488,10 +464,8 @@ function App() {
         {mode === 'fallback' && (
           <section className="loadingBox">
             <h2><Ink>WebGL unavailable</Ink></h2>
-            <p><Ink>Explore the venue in the filmed tour.</Ink></p>
-            <button className="primary" onClick={film}>
-              <Play /> <Ink>Watch fly-through</Ink>
-            </button>
+            <p><Ink>Enable hardware acceleration or try another browser.</Ink></p>
+            <button className="primary" onClick={home}><Ink>Back to start</Ink></button>
           </section>
         )}
         {mode === 'tour' && (
@@ -557,9 +531,6 @@ function App() {
                 <button className="primary" onClick={() => start()}>
                   <Ink>Replay experience</Ink> <Arrow />
                 </button>
-                <button className="textLink" onClick={film}>
-                  <Ink>Watch fly-through</Ink>
-                </button>
               </div>
             )}
           </section>
@@ -571,7 +542,7 @@ function App() {
           e.preventDefault()
           close()
         }}
-        aria-label={overlay === 'film' ? 'Arena film' : 'Chapter menu'}
+        aria-label="Chapter menu"
         className={overlay || ''}
       >
         <button className="close" onClick={close} aria-label="Close">
@@ -594,31 +565,9 @@ function App() {
             </div>
             <div className="actions">
               <button onClick={home}><Ink>Home</Ink></button>
-              <button onClick={film}>
-                <Play /> <Ink>Watch fly-through</Ink>
-              </button>
             </div>
           </div>
         )}
-        {overlay === 'film' &&
-          (filmError ? (
-            <p>
-              <Ink>Film unavailable.</Ink>{' '}
-              <button className="textLink" onClick={() => start()}>
-                <Ink>Enter the 3D venue</Ink>
-              </button>
-            </p>
-          ) : (
-            <video
-              src="/tour.mp4"
-              controls
-              playsInline
-              muted
-              autoPlay
-              onError={() => setFilmError(true)}
-              aria-label="55-second indoor arena fly-through"
-            />
-          ))}
       </dialog>
     </div>
   )
