@@ -1,3 +1,4 @@
+import { reflections } from './backstage'
 import { mist, densityMap } from './haze'
 import { arraySpeakers } from './fixtures'
 import { lens } from './lens'
@@ -158,6 +159,7 @@ export async function createVenue(
   const time = { value: 0 },
     dance = { value: 0 },
     beat = { value: 0 }
+  const entrance = { value: 1 }
   const noise = densityMap(),
     updateMist = mist(scene, noise, time)
   const fans: T.InstancedMesh[] = []
@@ -174,8 +176,9 @@ export async function createVenue(
   obsolete.forEach((o) => o.removeFromParent())
   arraySpeakers(scene)
   const updateTowers = towers(scene)
-  const updateSet = production(scene, set, logo, mobile)
+  const updateSet = production(scene, set, logo, mobile, noise)
   const optics = lens(renderer, camera, mobile)
+  const performer = root.getObjectByName('Performer')
   root.updateMatrixWorld(true)
   root.traverse((o) => {
     const name = o.name
@@ -194,6 +197,7 @@ export async function createVenue(
       mat.color.setHex(0x20181a)
       mat.roughness = 0.48
       mat.onBeforeCompile = (shader) => {
+        shader.uniforms.entrance = entrance
         shader.uniforms.grain = { value: noise }
         shader.vertexShader =
           'varying vec3 floorPos;\n' +
@@ -202,7 +206,7 @@ export async function createVenue(
             '#include <begin_vertex>\n floorPos=(modelMatrix*vec4(position,1.)).xyz;',
           )
         shader.fragmentShader =
-          'uniform sampler2D grain;varying vec3 floorPos;\n' +
+          'uniform sampler2D grain; uniform float entrance;varying vec3 floorPos;\n' +
           shader.fragmentShader.replace(
             '#include <opaque_fragment>',
             `
@@ -210,10 +214,7 @@ export async function createVenue(
            float depth=1.-smoothstep(9.,11.,abs(floorPos.z));
            float grainLevel=texture2D(grain,floorPos.xz*vec2(1.5,.35)).r;
            outgoingLight*=(.09+.16*grainLevel)*(1.-.83*edge*depth);
-           float tunnel=smoothstep(15.,18.,floorPos.z)*(1.-smoothstep(2.7,3.7,abs(floorPos.x)));
-           float stripe=exp(-4.*abs(floorPos.x))+.3*exp(-2.*abs(abs(floorPos.x)-2.43));
-           float pools=pow(.5+.5*cos(1.63*(floorPos.z-21.25)),3.)*smoothstep(1.,2.8,abs(floorPos.x));
-           outgoingLight+=tunnel*(.36+.32*grainLevel)*(.013+stripe*vec3(.17,.002,.003)+pools*vec3(.11,.055,.029));
+           ${reflections}
            #include <opaque_fragment>
          `,
           )
@@ -368,7 +369,8 @@ export async function createVenue(
   const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128)
   grad.addColorStop(0, '#fff')
   grad.addColorStop(0.13, '#fff9')
-  grad.addColorStop(0.4, '#fff3')
+  grad.addColorStop(0.4, '#fff2')
+  grad.addColorStop(0.72, '#fff0')
   grad.addColorStop(1, '#fff0')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 256, 256)
@@ -414,9 +416,8 @@ export async function createVenue(
     }
   }
   for (const side of [-1, 1]) {
-    for (const z of [25.4, 21.25, 17.7])
-      bloom(scene, -1, v3(side * 3.22, 3.17, z), 2.1, 2.1, 0.59, ivory)
-    bloom(scene, -1, v3(side * 2.44, 2.15, 17.19), 1.2, 6, 0.66, scarlet)
+    bloom(scene, -1, v3(side * 3.21, 3.16, 22.78), 0.98, 0.98, 0.45, 0xff9a5a)
+    bloom(scene, -1, v3(side * 2.44, 2.15, 17.26), 0.78, 6, 0.74, scarlet)
   }
   for (const side of [-1, 1]) {
     for (let j = 0; j < 4; j++)
@@ -518,6 +519,7 @@ export async function createVenue(
     c.buttonX = shot.x
     c.buttonY = shot.y
     const bass = c.reduced ? 0 : loudness > 0 ? loudness : 0.48 + 0.45 * Math.cos(4 * Math.PI * a)
+    entrance.value = 1 - T.MathUtils.smoothstep(t, 1.8, 3.45)
     time.value = a
     beat.value = bass
     dance.value = amount
@@ -564,6 +566,7 @@ export async function createVenue(
             (i % 3 === 2 ? -1 : 0.5) *
             (0.32 * Math.sin(a + i * 0.5) + c.drag * 0.7)),
     )
+    if (performer) performer.position.y = 2.11 - 2.26 * (1 - T.MathUtils.smoothstep(t, 3.8, 6.3))
     updateSet(c, a, power, bass, amount)
     updateTowers(a, power, c.drag)
     tiles.forEach(

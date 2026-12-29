@@ -1,3 +1,4 @@
+import { surface, ghostLight } from './backstage'
 import { spectrum } from './audio'
 import * as T from 'three'
 import type { Controls } from './arena'
@@ -38,6 +39,7 @@ export function production(
   data: ArrayBuffer,
   logo: HTMLImageElement,
   mobile: boolean,
+  noise: T.Texture,
 ) {
   const clock = { value: 0 },
     level = { value: 0 },
@@ -50,8 +52,13 @@ export function production(
   const press = new T.Group(),
     tunnel = new T.Group(),
     desk = new T.Group()
-  scene.add(tunnel, desk)
-  desk.add(press)
+  const rig = new T.Group(),
+    booth = new T.Group()
+  const updateLight = ghostLight(scene, noise)
+  scene.add(tunnel, desk, rig, booth)
+  const panels = new T.Group()
+  const deskLights: T.MeshStandardMaterial[] = []
+  desk.add(press, panels)
   const lamps: T.MeshStandardMaterial[] = []
   // Blender world positions are quantized independently per material batch.
   let offset = new Uint8Array(data).indexOf(10) + 1
@@ -64,6 +71,12 @@ export function production(
     const coords = Float32Array.from(pos, (v, i) => min[i % 3] + (span[i % 3] * v) / 65535)
     geometry.setAttribute('position', new T.BufferAttribute(coords, 3))
     geometry.setIndex(new T.BufferAttribute(n > 65535 ? index : new Uint16Array(index), 1))
+    if (section === 1) {
+      const mesh = new T.Mesh(geometry, surface(label, noise))
+      const parent = ['Pin', 'Rig'].includes(label) ? rig : tunnel
+      parent.add(mesh)
+      continue
+    }
     const color = /Ceramic|Etched/.test(label)
       ? 0xb4a59e
       : /Flight|nickel/.test(label)
@@ -88,29 +101,6 @@ export function production(
       metalness: /Flight|nickel/.test(label) ? 0.56 : 0.21,
     })
     if (section === 4 && emissive) lamps.push(mat)
-    if (section === 1 && !emissive) {
-      mat.onBeforeCompile = (shader) => {
-        shader.vertexShader =
-          'varying vec3 localPos;\n' +
-          shader.vertexShader.replace(
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\nlocalPos=position;',
-          )
-        shader.fragmentShader =
-          'varying vec3 localPos;\n' +
-          shader.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `
-         float pool=pow(.5+.5*cos((localPos.z-21.25)*1.6),2.)*smoothstep(.2,3.1,localPos.y);
-         float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-         float spill=exp(-.52*abs(localPos.z-17.25));
-         outgoingLight+=diffuseColor.rgb*(.06+vec3(1.,.53,.25)*pool+vec3(1.7,.03,.01)*spill)
-           +edge*vec3(.054,.018,.013);
-         #include <opaque_fragment>
-       `,
-          )
-      }
-    }
     if (label === 'Anodized deck' || label === 'Ruby glass') {
       mat.onBeforeCompile = (shader) => {
         shader.vertexShader =
@@ -135,7 +125,16 @@ export function production(
     }
     const mesh = new T.Mesh(geometry, label.startsWith('Scarlet') ? led : mat)
     mesh.name = label
-    const parent = button ? press : section === 1 ? tunnel : section === 3 ? desk : scene
+    if (section === 3 && emissive) deskLights.push(mat)
+    const parent = label.startsWith('booth/')
+      ? booth
+      : label.startsWith('screen/')
+        ? panels
+        : button
+          ? press
+          : section === 3
+            ? desk
+            : scene
     parent.add(mesh)
   }
   const texture = new T.Texture(logo)
@@ -161,7 +160,7 @@ export function production(
   const matrix = new T.Matrix4(),
     color = new T.Color()
   for (let i = 0; i < 104; i++) meters.setColorAt(i, color.setHex(i % 4 ? 0xff1021 : 0xff8c32))
-  desk.add(meters)
+  panels.add(meters)
   const balls = new T.InstancedMesh(
     new T.SphereGeometry(0.171, mobile ? 12 : 20, mobile ? 8 : 12),
     new T.ShaderMaterial({
@@ -196,10 +195,21 @@ export function production(
   scene.add(balls, wires)
   return (c: Controls, a: number, power: number, bass: number, show: number) => {
     const t = c.time
-    tunnel.visible = t < 4 || t > 37
-    desk.visible = t < 5 || t > 33
+    const rise = T.MathUtils.smoothstep(t, 1.2, 4.2)
+    updateLight(t, a)
+    booth.position.y = -1.27 * (1 - T.MathUtils.smoothstep(t, 3.8, 6.3))
+    rig.position.y = rise * 12.8
+    rig.visible = t < 4.2
+    // Lift the console only on the approach from the immersive floor.
+    const reveal = T.MathUtils.smoothstep(t, 35.9, 37.95)
+    desk.position.y = -1.26 * (1 - reveal)
+    panels.position.y = -0.48 * (1 - T.MathUtils.smoothstep(t, 37.92, 39.38))
+    for (const lamp of deskLights) lamp.emissiveIntensity = T.MathUtils.smoothstep(t, 37.6, 39.72)
+    tunnel.visible = t < 4
+    desk.visible = reveal > 0
     press.position.y = -0.025 * Math.sin(Math.PI * T.MathUtils.smoothstep(t, 41, 41.62))
     if (desk.visible) {
+      meters.material.color.setScalar(T.MathUtils.smoothstep(t, 38.45, 39.48))
       const bins = spectrum()
       for (let i = 0; i < 104; i++) {
         const h =
@@ -220,7 +230,7 @@ export function production(
     }
     clock.value = a
     beat.value = bass
-    level.value = 0.24 + 0.54 * T.MathUtils.smoothstep(power, 2, 9) + 0.59 * show
+    level.value = rise * (0.24 + 0.54 * T.MathUtils.smoothstep(power, 2, 9)) + 0.59 * show
     brand.material.opacity = Math.min(1, level.value * 1.45)
     for (const m of lamps) m.emissiveIntensity = level.value
     balls.visible = wires.visible = t > 9 && t < 24

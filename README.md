@@ -34,7 +34,7 @@ One Three.js scene combines the existing arena, audience and interactive exhibit
 
 ## Asset notes
 
-public/arena.glb uses Meshopt compression. public/production.bin stores gzip-compressed indexed Blender geometry grouped by material. From Blender, run tools/export-set.py with the four-scene CORE-AVL-Show.blend open to regenerate it. The 616 winches use instanced geometry, and the LED panels share a procedural shader. The console meters use the audio spectrum or simulated levels when silent. The logo and soundtrack (blesksound-event-590789.mp3) were supplied for this project. See CREDITS.md for character sources.
+public/arena.glb uses Meshopt compression. public/production.bin stores gzip-compressed indexed Blender geometry grouped by material. Run Blender in background with CORE-AVL-Show.blend and the -P tools/export-set.py option to regenerate it. The backstage layout is authored in tools/backstage.py. The interactive console stays below the floor until the final approach, then the monitor bank and meters rise in sequence. The 616 winches use instanced geometry, and the LED panels share a procedural shader. The console meters use the audio spectrum or simulated levels when silent. The logo and soundtrack (blesksound-event-590789.mp3) were supplied for this project. See CREDITS.md for character sources.
 
 ## Verification
 

@@ -3,8 +3,8 @@ import * as T from 'three'
 // Time, dolly XYZ, aim XYZ (Blender Z up), full-frame lens mm.
 // Hold on the switch through its travel, then crane up into the final reveal.
 const keys = [
-  [0, 0, -30.4, 1.8, 0, -15.4, 2.09, 24],
-  [1, 0, -26.8, 1.74, 0, -11, 2.26, 24],
+  [0, 0, -30.4, 1.55, 0, -15.4, 1.34, 25],
+  [1, 0, -26.8, 1.59, 0, -11, 1.8, 25],
   [2, 0, -20.9, 2.18, 0, 8, 5, 25],
   [3, -0.39, -15, 3.18, 0, 14, 6, 26],
   [5, -2.4, -6.4, 4.7, 0, 13.1, 7.1, 24],
