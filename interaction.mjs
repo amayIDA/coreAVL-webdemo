@@ -37,7 +37,7 @@ try {
   console.log('Dragged', await p.locator('.chapter').innerText())
   await p.locator('.rail button').nth(7).click()
   await p.locator('.activate').waitFor()
-  await p.mouse.click(550, 496)
+  await p.mouse.click(695, 390)
   await p.locator('.replay').waitFor({ timeout: 8000 })
   await p.keyboard.press('Escape')
   await p.locator('.soundChoice').waitFor()

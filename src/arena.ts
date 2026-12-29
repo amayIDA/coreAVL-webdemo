@@ -3,7 +3,9 @@ import { arraySpeakers } from './fixtures'
 import { desk } from './desk'
 import { towers } from './towers'
 import * as T from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { createCinema } from './cinema'
 import { mix } from './audio'
 type Item = { obj: T.Object3D; base: T.Vector3; turn: T.Euler }
 const sat = (v: number) => Math.max(0, Math.min(1, v))
@@ -60,20 +62,22 @@ function beam(color: number, length: number, noise: T.Texture, clock: { value: n
 
 export async function createVenue(
   canvas: HTMLCanvasElement,
+  cinemaHost: HTMLDivElement,
   c: Controls,
   report: (n: number) => void,
 ) {
+  const mobile = matchMedia('(pointer: coarse)').matches
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !mobile,
     powerPreference: 'high-performance',
     alpha: false,
   })
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(50, 1, 0.06, 110)
   const [model, logo, path] = await Promise.all([
-    new GLTFLoader().loadAsync('/arena.glb', (e) =>
-      report(Math.min(0.91, (e.loaded / (e.total || 28232796)) * 0.91)),
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/arena.glb', (e) =>
+      report(Math.min(0.91, (e.loaded / (e.total || 17206772)) * 0.91)),
     ),
     new T.ImageLoader().loadAsync('/logo.svg'),
     fetch('/path.json').then((r) => r.json() as Promise<number[][]>),
@@ -475,16 +479,25 @@ export async function createVenue(
   sparks.setAttribute('position', new T.BufferAttribute(pos, 3))
   field.frustumCulled = false
   scene.add(field)
+  let pixelBudget = mobile ? 850000 : 1900000
   function size() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5, Math.sqrt(1900000 / (w * h))))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5, Math.sqrt(pixelBudget / (w * h))))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
   size()
-  window.addEventListener('resize', size)
+  // Mobile browser chrome animates the viewport height during a swipe.
+  // Let CSS fill the viewport while it moves, then resize the GPU buffer once.
+  let resizeTimer = 0
+  const resize = () => {
+    clearTimeout(resizeTimer)
+    if (mobile) resizeTimer = window.setTimeout(size, 130)
+    else size()
+  }
+  window.addEventListener('resize', resize)
   const target = v3()
   function updateCamera(t: number) {
     const ft = Math.max(0, Math.min(path.length - 1, t * 24)),
@@ -511,8 +524,17 @@ export async function createVenue(
     camera.updateProjectionMatrix()
   }
   updateCamera(0)
+  const cinema = createCinema(cinemaHost, c)
   report(0.95)
-  await renderer.compileAsync(scene, camera)
+  try {
+    await renderer.compileAsync(scene, camera)
+  } catch (error) {
+    cinema.dispose()
+    clearTimeout(resizeTimer)
+    window.removeEventListener('resize', resize)
+    renderer.dispose()
+    throw error
+  }
   let raf = 0,
     prev = 0,
     elapsed = 0,
@@ -522,27 +544,34 @@ export async function createVenue(
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
     if (!c.visible) {
+      cinema.update(0)
       power = 0
       amount = 0
       return
     }
-    if (document.hidden || c.paused) return
+    if (document.hidden || c.paused) {
+      cinema.update(0)
+      return
+    }
     const delta = (now - prev) / 1000
     const dt = Math.min(0.08, delta)
     prev = now
     elapsed += dt
-    if (delta > 0.044 && delta < 0.4) slow++
-    else slow = Math.max(0, slow - 1)
-    if (slow > 36 && renderer.getPixelRatio() > 0.8) {
-      renderer.setPixelRatio(Math.max(0.8, renderer.getPixelRatio() * 0.78))
-      slow = 0
-    }
-    const a = c.reduced ? 0 : elapsed
     const t = c.time
     power = T.MathUtils.damp(power, c.power, 5, dt)
     amount = T.MathUtils.damp(amount, c.show ? 1 : 0, 4, dt)
-    updateCamera(t)
     const loudness = mix(t, c.show)
+    // Keep the music and lighting clock moving under the pre-rendered shots.
+    if (cinema.update(dt)) return
+    if (delta > 0.044 && delta < 0.4) slow++
+    else slow = Math.max(0, slow - 1)
+    if (slow > 36 && renderer.getPixelRatio() > 0.8 && pixelBudget > 350000) {
+      pixelBudget = Math.max(350000, canvas.width * canvas.height * .72)
+      size()
+      slow = 0
+    }
+    const a = c.reduced ? 0 : elapsed
+    updateCamera(t)
     const bass = c.reduced ? 0 : loudness > 0 ? loudness : 0.48 + 0.45 * Math.cos(4 * Math.PI * a)
     time.value = a
     beat.value = bass
@@ -633,8 +662,10 @@ export async function createVenue(
   tick(performance.now())
   return () => {
     cancelAnimationFrame(raf)
-    window.removeEventListener('resize', size)
+    clearTimeout(resizeTimer)
+    window.removeEventListener('resize', resize)
     displays.forEach((texture) => texture.dispose())
+    cinema.dispose()
     renderer.dispose()
   }
 }

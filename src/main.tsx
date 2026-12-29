@@ -2,6 +2,7 @@ import React, { useState, useLayoutEffect, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { showSeconds } from './cinema'
 import { Ribbons } from './Ribbons'
 import { enable, silence } from './audio'
 import type { Controls } from './arena'
@@ -9,16 +10,17 @@ import '@fontsource-variable/manrope'
 import './style.css'
 
 gsap.registerPlugin(ScrollTrigger)
+ScrollTrigger.config({ ignoreMobileResize: true })
 history.scrollRestoration = 'manual'
 const chapters = [
   [0, 'The entrance', 'Scroll to power up the arena'],
   [8, 'Lighting', 'Scroll through the moving beams'],
   [11, 'Audio', 'Turn sound on to feel the bass'],
-  [16, 'Kinetic motion', 'Move across the scene to shape the wave'],
+  [16, 'Kinetic motion', 'Move sideways to vary the speed'],
   [23, 'Mechatronics', 'Drag sideways to move the arms'],
   [29, 'LED towers', 'Drag sideways to rotate the towers'],
   [35, 'Immersive space', 'Move across the floor to guide the particles'],
-  [41, 'Show control', 'All systems ready'],
+  [41, 'Show control', 'Tap the red button to start the show'],
   [49, 'Live show', ''],
   [55, 'Beyond the stage', ''],
 ] as const
@@ -91,6 +93,7 @@ function ChapterTitle({ name }: { name: string }) {
 
 function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const cinema = useRef<HTMLDivElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<Mode>('choice')
   const [load, setLoad] = useState(0)
@@ -159,7 +162,7 @@ function App() {
     close()
     desired.current = Math.min(i, 7)
     if (mode === 'fallback') return
-    gsap.killTweensOf(c)
+    if (mode !== 'tour') gsap.killTweensOf(c)
     c.show = false
     setCaption(0)
     if (playing) {
@@ -199,7 +202,7 @@ function App() {
     const tl = gsap.timeline()
     tl.to(c, {
       time: 55,
-      duration: reduced ? 1 : 14,
+      duration: reduced ? 1 : showSeconds,
       ease: 'none',
       onUpdate: () => setIdx(c.time >= 53 ? 9 : 8),
     })
@@ -231,6 +234,15 @@ function App() {
       c.drag = 0
       setControl(false)
     }
+    // Reuse one eased camera tween throughout a swipe or trackpad gesture.
+    const move = gsap.quickTo(c, 'time', {
+      duration: .32,
+      ease: 'power2.out',
+      onComplete: () => {
+        if (!c.show && c.visible) setControl(c.time > 40.8)
+      },
+    })
+    let currentChapter = desired.current
     const anim = ScrollTrigger.create({
       trigger: wrap.current!,
       start: 'top top',
@@ -241,18 +253,17 @@ function App() {
         c.power = Math.max(c.power, t)
         let i = 0
         for (let j = 1; j < 8; j++) if (t >= chapters[j][0] - (j === 7 ? 1.6 : 2.35)) i = j
-        setIdx(i)
-        const target = Math.min(t, 41)
-        gsap.to(c, {
-          time: target,
-          duration: reduced ? 0 : 0.38,
-          ease: 'power2.out',
-          overwrite: 'auto',
-          onComplete: () => {
-            if (!c.show) setControl(target > 40.8)
-          },
-        })
-        if (t <= 40.8) setControl(false)
+        if (i !== currentChapter) {
+          currentChapter = i
+          setIdx(i)
+        }
+        if (reduced) {
+          c.time = t
+          setControl(t > 40.8)
+        } else {
+          if (t <= 40.8 && c.time > 40.8) setControl(false)
+          move(t)
+        }
       },
     })
     ScrollTrigger.refresh()
@@ -262,6 +273,7 @@ function App() {
     )
     ScrollTrigger.update()
     return () => {
+      move.tween.kill()
       anim.kill()
       document.body.classList.remove('tour')
     }
@@ -300,7 +312,7 @@ function App() {
         const { createVenue } = await import('./arena')
         report(0.04)
         if (disposed) return
-        cleanup = await createVenue(canvas.current!, c, (value) => report(0.04 + value * 0.96))
+        cleanup = await createVenue(canvas.current!, cinema.current!, c, (value) => report(0.04 + value * 0.96))
         if (disposed) return cleanup()
         await audioReady.current
         if (!disposed) report(1)
@@ -364,13 +376,13 @@ function App() {
       window.removeEventListener('keydown', key)
     }
   }, [mode, idx, overlay, control, sound])
-  const pointer = useRef<{ x: number; y: number; drag: number } | null>(null)
+  const pointer = useRef<{ x: number; drag: number } | null>(null)
   function point(e: React.PointerEvent) {
     const x = (e.clientX / innerWidth) * 2 - 1,
       y = (e.clientY / innerHeight) * 2 - 1
     c.x = x
     c.y = y
-    if (pointer.current)
+    if (pointer.current && (idx === 4 || idx === 5))
       c.drag = Math.max(
         -1.4,
         Math.min(1.4, pointer.current.drag + ((e.clientX - pointer.current.x) / innerWidth) * 3),
@@ -383,7 +395,7 @@ function App() {
       onPointerMove={point}
       onPointerDown={(e) => {
         if (e.target === canvas.current) canvas.current.setPointerCapture(e.pointerId)
-        pointer.current = { x: e.clientX, y: e.clientY, drag: c.drag }
+        pointer.current = { x: e.clientX, drag: c.drag }
       }}
       onPointerUp={() => (pointer.current = null)}
       onPointerCancel={() => (pointer.current = null)}
@@ -391,19 +403,27 @@ function App() {
       <main>
         <canvas
           onClick={(e) => {
-            if (
-              control &&
-              Math.abs(e.clientX / innerWidth - 0.5) < 0.14 &&
-              e.clientY / innerHeight > 0.51 &&
-              e.clientY / innerHeight < 0.77
-            )
-              activate()
+            if (!control) return
+            const film = cinema.current?.querySelector<HTMLVideoElement>('video[data-shot="console"]')
+            const rect = e.currentTarget.getBoundingClientRect()
+            const x = e.clientX - rect.left - rect.width / 2
+            const y = e.clientY - rect.top - rect.height / 2
+            if (film && Number(film.style.opacity) > .5) {
+              // Match object-fit: cover, including the separate portrait camera.
+              const scale = Math.max(rect.width / film.videoWidth, rect.height / film.videoHeight)
+              const w = film.videoWidth * scale
+              const h = film.videoHeight * scale
+              const tall = h > w
+              if (Math.abs(x - w * (tall ? .035 : .12)) < w * (tall ? .24 : .16) &&
+                  Math.abs(y - h * (tall ? .025 : .07)) < h * (tall ? .09 : .18)) activate()
+            } else if (Math.abs(x) < rect.width * .14 && y > 0 && y < rect.height * .27) activate()
           }}
           ref={canvas}
           className={active ? 'visible' : ''}
           style={{ cursor: control ? 'pointer' : idx === 4 || idx === 5 ? 'grab' : 'auto' }}
           aria-label="Three-dimensional CORE AVL venue"
         />
+        <div ref={cinema} className="cinema" aria-hidden />
         <svg width="0" height="0" aria-hidden>
           <filter id="stageLight" colorInterpolationFilters="sRGB">
             <feColorMatrix values="0 .25 .75 0 0  1 .16 -.16 0 0  .92 .04 .04 0 0  0 0 0 1 0" />

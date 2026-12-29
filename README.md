@@ -28,6 +28,12 @@ Use the HTTP address printed by Vite. Opening index.html from the filesystem wil
 - Move over the suspended lights and particle field. Drag horizontally at the robots or LED towers. The left and right arrow keys adjust those installations as well.
 - At the control desk press Activate show or select the red control on the desk. The remaining camera path plays automatically. Replay resets the room. Escape dismisses an overlay or returns home.
 
+## Cinematic shots
+
+The tour uses four silent Blender sequences in `public/cinema`. Each has a landscape 1280 × 720 and a separately rendered portrait 576 × 1024 camera. Use 24 fps H.264 with fast start. Only the current orientation loads. The kinetic shot loops forward and back. Pointer position adjusts the pan and playback speed. The console holds on frame 56 until activation. The finale starts with 16 frames of button travel followed by 192 frames of concert footage. Its soundtrack cue is aligned to Blender frame 218.
+
+The browser composites the clips over the interactive Three.js room. It stops drawing the room under fully opaque footage and keeps it available when a clip fails. The video elements use native inline playback. Reduced motion uses still frames. The GLB uses Meshopt compression and skips the crowd textures discarded by the real-time shader.
+
 ## Asset notes
 
 public/arena.glb is a reduced geometry export from the indoor CORE-AVL-Studio.blend. public/path.json contains the sampled Blender positions, targets and horizontal field of view. Samples run at 24 Hz with the end point at 55 seconds. The renderer converts Z-up coordinates to Y-up. The live version uses instancing, GPU crowd motion and additive light shafts. Reflections, lighting and crowd details differ from Blender. The logo and soundtrack (blesksound-event-590789.mp3) were supplied for this project. The complete track loops from the first scroll with sound enabled. See CREDITS.md for character sources.
@@ -36,4 +42,4 @@ The interactive version replaces the exported PA, mixer and LED wall at load tim
 
 ## Verification
 
-The headless Chrome checks use playwright-core and a locally installed Chrome. Start Vite on port 5173 before running node check.mjs, node mobile.mjs or node film-check.mjs. They save their screenshots to the ignored test-results directory. The checks exercise desktop and emulated phone layouts, chapter changes, sound controls, replay and video playback.
+The headless Chrome checks use playwright-core and a locally installed Chrome. Run `node cinema-check.mjs` and `node cinema-check.mjs phone` to check the four shots and touch gestures. Start Vite on port 5173 before running node check.mjs, node mobile.mjs or node film-check.mjs. They save their screenshots to the ignored test-results directory. The checks exercise desktop and emulated phone layouts, chapter changes, sound controls, replay and video playback.
