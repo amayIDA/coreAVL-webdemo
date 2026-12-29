@@ -58,6 +58,14 @@ function beam(color: number, length: number, noise: T.Texture, clock: { value: n
    void main(){float e=max(edge,.0);
    float smoke=texture2D(noise,(pos.xy+pos.z*.38)*.14-vec2(.029,.02)*clock).r;
    float a=(pow(e,2.8)*.64+pow(e,12.)*.50)*pow(falloff,1.29);
+   // Project each ray onto the LED wall so the logo stays clear during the dolly.
+   // Feather the spill over several metres instead of cutting a hole in the cone.
+   vec3 ray=pos-cameraPosition;
+   if(ray.z<-.01 && pos.z>-18.51){
+     vec2 wall=cameraPosition.xy+ray.xy*((-18.51-cameraPosition.z)/ray.z);
+     vec2 outside=max(abs(wall-vec2(0.,8.74))-vec2(2.95,1.76),vec2(0.));
+     a*=smoothstep(0.,2.8,length(outside));
+   }
    gl_FragColor=vec4(mix(col,vec3(1.),.24*pow(falloff,9.)),level*a*(.145+.33*smoke));}`,
   })
   mat.forceSinglePass = true
@@ -412,9 +420,13 @@ export async function createVenue(
     for (let j = 0; j < count; j += mobile ? 3 : 2) {
       const angle = ((j + 0.5) * Math.PI * 2) / count
       const x = r * Math.cos(angle)
+      const z = -13.1 - r * Math.sin(angle)
+      // Only the downstage arc can throw light toward the audience. The
+      // rear arc sits behind the LED cabinets and would shine through them.
+      if (z < -17.6) continue
       const hue = Math.abs(x) > 5 && j % 3 === 0 && r > 6 ? ivory : scarlet
       const s = beam(hue, 18, noise, time)
-      s.position.set(x, h - 0.48, -13.1 - r * Math.sin(angle))
+      s.position.set(x, h - 0.48, z)
       scene.add(s)
       shafts.push(s)
       bloom(scene, 2, s.position, 2.4, 2.4, 0.74, hue)
@@ -551,7 +563,16 @@ export async function createVenue(
     shafts.forEach((s, i) => {
       const on = sat((power - 2 - (i % 7) * 0.57) / 2)
       s.rotation.x = -0.38 + 0.32 * Math.sin(a * 0.73 + i * 0.64)
-      s.rotation.z = (0.34 + 0.41 * amount) * Math.cos(a * 0.91 + i * 0.52)
+      // Fan the inner heads out to frame the mark. Keep broad sweeps on the wings.
+      const x = s.position.x
+      const inner = 1 - T.MathUtils.smoothstep(Math.abs(x), 2, 7)
+      const sweep = Math.cos(a * 0.91 + i * 0.52)
+      const side = Math.abs(x) < 0.01 ? (i % 2 ? 1 : -1) : Math.sign(x)
+      s.rotation.z = T.MathUtils.lerp(
+        (0.34 + 0.41 * amount) * sweep,
+        side * (0.62 + 0.18 * sweep),
+        inner,
+      )
       s.visible = on > 0.01
       s.material.uniforms.level.value = on * (0.56 + amount * 0.41 + bass * 0.22)
     })
