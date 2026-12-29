@@ -52,10 +52,9 @@ export function production(
   const press = new T.Group(),
     tunnel = new T.Group(),
     desk = new T.Group()
-  const rig = new T.Group(),
-    booth = new T.Group()
+  const booth = new T.Group()
   const updateLight = ghostLight(scene, noise)
-  scene.add(tunnel, desk, rig, booth)
+  scene.add(tunnel, desk, booth)
   const panels = new T.Group()
   const deskLights: T.MeshStandardMaterial[] = []
   desk.add(press, panels)
@@ -73,8 +72,7 @@ export function production(
     geometry.setIndex(new T.BufferAttribute(n > 65535 ? index : new Uint16Array(index), 1))
     if (section === 1) {
       const mesh = new T.Mesh(geometry, surface(label, noise))
-      const parent = ['Pin', 'Rig'].includes(label) ? rig : tunnel
-      parent.add(mesh)
+      tunnel.add(mesh)
       continue
     }
     const color = /Ceramic|Etched/.test(label)
@@ -192,14 +190,20 @@ export function production(
     m.frustumCulled = false
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   }
-  scene.add(balls, wires)
+  // Keep the 11 cable rails outside the stage wing, with a clear aisle to the arms.
+  const railX = (row: number) => -26.4 - (row - 5) * 0.51
+  const rails = new T.InstancedMesh(
+    new T.BoxGeometry(0.085, 0.14, 20.8),
+    new T.MeshStandardMaterial({ color: 0x30282a }),
+    11,
+  )
+  for (let i = 0; i < 11; i++) rails.setMatrixAt(i, matrix.makeTranslation(railX(i), 11.07, -10.7))
+  scene.add(balls, wires, rails)
   return (c: Controls, a: number, power: number, bass: number, show: number) => {
     const t = c.time
     const rise = T.MathUtils.smoothstep(t, 1.2, 4.2)
     updateLight(t, a)
     booth.position.y = -1.27 * (1 - T.MathUtils.smoothstep(t, 3.8, 6.3))
-    rig.position.y = rise * 12.8
-    rig.visible = t < 4.2
     // Lift the console only on the approach from the immersive floor.
     const reveal = T.MathUtils.smoothstep(t, 35.9, 37.95)
     desk.position.y = -1.26 * (1 - reveal)
@@ -233,19 +237,22 @@ export function production(
     level.value = rise * (0.24 + 0.54 * T.MathUtils.smoothstep(power, 2, 9)) + 0.59 * show
     brand.material.opacity = Math.min(1, level.value * 1.45)
     for (const m of lamps) m.emissiveIntensity = level.value
-    balls.visible = wires.visible = t > 9 && t < 24
+    balls.visible = wires.visible = t > 9 && t < 26
     if (!balls.visible) return
     for (let i = 0; i < 616; i++) {
       const x = (Math.floor(i / 11) - 27.5) * 0.51,
         y = ((i % 11) - 5) * 0.51
       const h =
-        3.4 +
+        3.7 +
         1.84 * Math.sin(0.465 * x + 0.28 * y - 1.296 * a + c.x * 1.6) +
         0.65 * Math.cos(0.83 * y + 0.792 * a + x * 0.31) +
         c.y * 0.48
-      const z = -5 - x * 0.55
-      balls.setMatrixAt(i, matrix.makeTranslation(-23 - y, h, z))
-      wires.setMatrixAt(i, matrix.makeScale(1, 11 - h, 1).setPosition(-23 - y, (11 + h) / 2, z))
+      const z = -10.7 - x * 0.71
+      balls.setMatrixAt(i, matrix.makeTranslation(railX(i % 11), h, z))
+      wires.setMatrixAt(
+        i,
+        matrix.makeScale(1, 11 - h, 1).setPosition(railX(i % 11), (11 + h) / 2, z),
+      )
     }
     balls.instanceMatrix.needsUpdate = wires.instanceMatrix.needsUpdate = true
   }

@@ -621,6 +621,16 @@ video {
   gap: clamp(36px, 8vh, 88px);
   padding: 20px;
 }
+.choice .tileWaves {
+  position: absolute;
+  opacity: 1;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse at center, #0001 8%, black 72%);
+}
+.choice .opening > img,
+.choice .soundChoice {
+  position: relative;
+}
 .opening > img {
   width: clamp(130px, min(17vw, 26vh), 232px);
   max-height: 23%;

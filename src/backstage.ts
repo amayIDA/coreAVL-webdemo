@@ -58,12 +58,6 @@ export function surface(label: string, noise: T.Texture) {
     #ifdef BULB
       col=vec3(1.,.84,.56);
     #endif
-    #ifdef RIG
-      col=warm*(.065+.26*edge+.12*max(0.,-n.y));
-    #endif
-    #ifdef PIN
-      col=vec3(1.,.88,.61);
-    #endif
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
   }`,

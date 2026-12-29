@@ -107,16 +107,6 @@ def backstage():
         if rack or x==-2.68:
             for j in range(5):
                 coil(rubber,x+.052*cos(j),h+.19+.044*j,z+.04*sin(j),.43+.032*sin(4*j),.024)
-    # Downstage circular truss flies out before the camera passes underneath.
-    for h in (4.58,4.87):
-        coil('Rig',0,h,5,3.23,.037,n=96)
-    for j in range(64):
-        a,b=tau*j/64,tau*(j+1)/64
-        x,z=3.23*cos(a),5+3.23*sin(a)
-        pipe('Rig',(x,4.58+.29*(j%2),z),(3.23*cos(b),4.87-.29*(j%2),5+3.23*sin(b)),.024)
-        if j%2==0:
-            pipe('Rig',(x,4.42,z),(x,4.58,z),.09)
-            pipe('Pin',(x,4.37,z),(x,4.43,z),.06)
     for s in (-1,1):
         for i in range(2):
             x=s*(6.35+1.52*i)

@@ -1,3 +1,4 @@
+import { TileWaves } from './TileWaves'
 import React, { useState, useLayoutEffect, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { gsap } from 'gsap'
@@ -457,6 +458,7 @@ function App() {
         )}
         {opening && (
           <section className={chosen && load === 1 ? 'opening complete' : 'opening'} aria-label="Welcome to CORE AVL">
+              {!chosen && <TileWaves reduced={reduced} />}
             <img src="/logo.svg" alt="CORE AVL" />
             {!chosen ? (
               <div className="soundChoice">

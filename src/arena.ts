@@ -135,8 +135,8 @@ export async function createVenue(
   const points = [
     [-7, 5, -10],
     [7, 5, -10],
-    [-23, 5, -5],
-    [-23, 5, 7],
+    [-26, 5, -10],
+    [-25, 5, 8],
     [-12, 4, 14],
     [0, 3, 13],
     [3, 4, 1],
@@ -178,6 +178,11 @@ export async function createVenue(
   const updateTowers = towers(scene)
   const updateSet = production(scene, set, logo, mobile, noise)
   const optics = lens(renderer, camera, mobile)
+  // Separate the 2.44 m display envelopes, even with the arms fully extended.
+  let armIndex = 0
+  root.traverse((o) => {
+    if (o.name.startsWith('Robot_base')) o.position.set(-28, 0.48, 3 + 3.4 * armIndex++)
+  })
   const performer = root.getObjectByName('Performer')
   root.updateMatrixWorld(true)
   root.traverse((o) => {
@@ -564,7 +569,7 @@ export async function createVenue(
           turn.z +
           sat(power - 19) *
             (i % 3 === 2 ? -1 : 0.5) *
-            (0.32 * Math.sin(a + i * 0.5) + c.drag * 0.7)),
+            (0.22 * Math.sin(a + i * 0.5) + c.drag * 0.32)),
     )
     if (performer) performer.position.y = 2.11 - 2.26 * (1 - T.MathUtils.smoothstep(t, 3.8, 6.3))
     updateSet(c, a, power, bass, amount)
