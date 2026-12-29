@@ -53,11 +53,76 @@ h2 .ink,
     --rise: calc(var(--lift) * var(--depth));
     transform: perspective(9em) translate3d(0, calc(-1 * var(--rise)), var(--rise))
       rotateX(calc(-19deg * var(--lift))) rotateY(calc(9deg * var(--lift)));
-    text-shadow:
+    text-shadow: var(--hover-shadow);
+    --hover-shadow:
       0 calc(0.12 * var(--rise)) var(--ink-side),
       0 calc(0.24 * var(--rise)) var(--ink-side),
       0 calc(0.36 * var(--rise)) var(--ink-side),
       0 calc(0.6 * var(--rise)) 0.22em #0008;
     transition-duration: 0.11s;
+  }
+}
+
+/* Animate individual transform properties so input can still control transform. */
+@media (prefers-reduced-motion: no-preference) {
+  .inkSlot::before {
+    animation: inkWave 6.4s ease-in-out infinite;
+    animation-delay: calc(var(--start, 0.35s) + var(--letter) * var(--step, 0.036s));
+    --amplitude: 0.105em;
+  }
+  h2 .inkSlot::before,
+  .links button .inkSlot::before {
+    --amplitude: 0.235em;
+    --step: 0.052s;
+    animation-duration: 5.2s;
+  }
+  .chapter h2,
+  .endCard h2 {
+    --start: 0.14s;
+  }
+  .chapter h2 .inkSlot::before {
+    --step: 0.035s;
+  }
+  .chapter p,
+  .chapter .eyebrow,
+  .soundChoice button,
+  .actions {
+    --start: 1.45s;
+  }
+  .soundChoice .silent,
+  .menuButton {
+    --start: 2.1s;
+  }
+  .links button {
+    --start: calc(0.13s + var(--row) * 0.23s);
+  }
+  .loadStatus .inkSlot::before {
+    --start: 0s;
+    --step: 0.026s;
+  }
+  @keyframes inkWave {
+    0%,
+    13%,
+    100% {
+      translate: none;
+      rotate: none;
+    }
+    5% {
+      translate: 0 calc(-1 * var(--amplitude));
+      rotate: x -21deg;
+      text-shadow:
+        0 calc(0.14 * var(--amplitude)) var(--ink-side),
+        0 calc(0.28 * var(--amplitude)) var(--ink-side),
+        0 calc(0.42 * var(--amplitude)) var(--ink-side),
+        0 0.15em 0.16em #0009;
+    }
+    10% {
+      translate: 0 0.018em;
+      rotate: x 3deg;
+    }
+    13%,
+    100% {
+      text-shadow: var(--hover-shadow, inherit);
+    }
   }
 }

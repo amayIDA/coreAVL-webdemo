@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 
 // Keep a single readable text node for screen readers, find-in-page and tests.
 // The decorative letters have stable layout boxes. Only their faces move.
 export function Ink({ children }: { children: string }) {
+  let index = 0
   return (
     <span className="ink">
       <span className="inkText">{children}</span>
@@ -12,7 +13,12 @@ export function Ink({ children }: { children: string }) {
             {i > 0 && ' '}
             <span className="inkWord">
               {Array.from(word, (char, j) => (
-                <span key={j} className="inkSlot" data-char={char} />
+                <span
+                  key={j}
+                  className="inkSlot"
+                  data-char={char}
+                  style={{ '--letter': index++ } as CSSProperties}
+                />
               ))}
             </span>
           </span>

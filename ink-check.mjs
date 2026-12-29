@@ -12,6 +12,17 @@ try {
     await p.waitForTimeout(850)
     const heading = p.getByRole('heading', { name: 'Experience with sound?' })
     const letter = heading.locator('.inkSlot').nth(7)
+    // Check the automatic wave before sending any pointer input.
+    const motion = await letter.evaluate((el) => getComputedStyle(el, '::before').animationName)
+    assert.equal(motion, width === 320 ? 'none' : 'inkWave')
+    if (width !== 320) {
+      await p.waitForFunction(() =>
+        [...document.querySelectorAll('h2 .inkSlot')].some(
+          (el) => parseFloat(getComputedStyle(el, '::before').translate.split(' ')[1]) < -3,
+        ),
+      )
+    }
+    await p.screenshot({ path: 'test-results/auto' + width + '.jpg', quality: 95 })
     const before = await letter.boundingBox()
     if (width < 500) await letter.tap()
     else await letter.hover()

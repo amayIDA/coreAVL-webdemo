@@ -585,7 +585,7 @@ function App() {
             </div>
             <div className="links">
               {chapters.slice(0, 8).map(([t, n], i) => (
-                <button key={t} onClick={() => start(i)}>
+                <button key={t} style={{ '--row': i } as React.CSSProperties} onClick={() => start(i)}>
                   <small><Ink>{code(i)}</Ink></small>
                   <Ink>{n}</Ink>
                   <Arrow />
