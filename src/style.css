@@ -695,7 +695,7 @@ video {
   letter-spacing: .17em;
   font-variant-numeric: tabular-nums;
 }
-.loadStatus span {
+.loadStatus .percent {
   display: inline-block;
   min-width: 5ch;
   text-align: right;

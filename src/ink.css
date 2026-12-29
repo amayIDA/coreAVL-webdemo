@@ -1,0 +1,63 @@
+h2,
+.links button {
+  font-family: 'Space Grotesk Variable', 'Manrope Variable', sans-serif;
+  font-weight: 680;
+  letter-spacing: -0.055em;
+}
+.links button {
+  font-weight: 580;
+  letter-spacing: -0.04em;
+}
+.ink {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+  --depth: 0.135em;
+  --ink-side: #ab071b;
+}
+.inkText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.inkWord {
+  white-space: nowrap;
+}
+.inkSlot {
+  display: inline-block;
+}
+.inkSlot::before {
+  content: attr(data-char);
+  display: block;
+  transform-origin: 50% 70%;
+  transition:
+    transform 0.38s cubic-bezier(0.2, 0.72, 0.24, 1),
+    text-shadow 0.34s;
+}
+h2 .ink,
+.links button .ink {
+  --depth: 0.255em;
+}
+.primary .ink {
+  --ink-side: #860010;
+}
+.links button:hover .ink,
+.actions button:hover .ink {
+  --ink-side: #60000c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .inkSlot[style*='--lift']::before {
+    --rise: calc(var(--lift) * var(--depth));
+    transform: perspective(9em) translate3d(0, calc(-1 * var(--rise)), var(--rise))
+      rotateX(calc(-19deg * var(--lift))) rotateY(calc(9deg * var(--lift)));
+    text-shadow:
+      0 calc(0.12 * var(--rise)) var(--ink-side),
+      0 calc(0.24 * var(--rise)) var(--ink-side),
+      0 calc(0.36 * var(--rise)) var(--ink-side),
+      0 calc(0.6 * var(--rise)) 0.22em #0008;
+    transition-duration: 0.11s;
+  }
+}

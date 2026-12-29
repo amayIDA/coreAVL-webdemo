@@ -1,3 +1,5 @@
+import { Ink, useInk } from './Ink'
+import '@fontsource-variable/space-grotesk'
 import { TileWaves } from './TileWaves'
 import React, { useState, useLayoutEffect, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -8,6 +10,7 @@ import { enable, silence } from './audio'
 import type { Controls } from './arena'
 import '@fontsource-variable/manrope'
 import './style.css'
+import './ink.css'
 
 gsap.registerPlugin(ScrollTrigger)
 ScrollTrigger.config({ ignoreMobileResize: true })
@@ -90,10 +93,11 @@ function ChapterTitle({ name }: { name: string }) {
     ], 1450)
     return () => motion.cancel()
   }, [name])
-  return <h2 ref={title}>{name}</h2>
+  return <h2 ref={title}><Ink>{name}</Ink></h2>
 }
 
 function App() {
+  useInk(reduced)
   const canvas = useRef<HTMLCanvasElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<Mode>('choice')
@@ -434,7 +438,7 @@ function App() {
               aria-pressed={sound}
             >
               <Wave />
-              Sound {sound ? 'on' : 'off'}
+              <Ink>{sound ? 'Sound on' : 'Sound off'}</Ink>
             </button>
             <span className="separator" />
             <button
@@ -443,7 +447,7 @@ function App() {
               aria-label="Open menu"
               aria-haspopup="dialog"
             >
-              Menu
+              <Ink>Menu</Ink>
               <span className="burger">
                 <i />
                 <i />
@@ -453,7 +457,7 @@ function App() {
         </header>}
         {error && !opening && (
           <div role="status" className="error">
-            {error}
+            <Ink>{error}</Ink>
           </div>
         )}
         {opening && (
@@ -462,12 +466,12 @@ function App() {
             <img src="/logo.svg" alt="CORE AVL" />
             {!chosen ? (
               <div className="soundChoice">
-                <h2>Experience with sound?</h2>
+                <h2><Ink>Experience with sound?</Ink></h2>
                 <div>
                   <button className="primary" onClick={() => choose(true)}>
-                    <Wave /> With sound
+                    <Wave /> <Ink>With sound</Ink>
                   </button>
-                  <button className="silent" onClick={() => choose(false)}>Continue silently</button>
+                  <button className="silent" onClick={() => choose(false)}><Ink>Continue silently</Ink></button>
                 </div>
               </div>
             ) : (
@@ -475,7 +479,7 @@ function App() {
                 <Ribbons reduced={reduced} progress={load} />
                 <div className="loadStatus" role="progressbar" aria-label="Loading the venue"
                   aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(100 * load)}>
-                  Loading the venue <span>{Math.floor(100 * load)}%</span>
+                  <Ink>Loading the venue</Ink> <span className="percent"><Ink>{Math.floor(100 * load) + '%'}</Ink></span>
                 </div>
               </>
             )}
@@ -483,10 +487,10 @@ function App() {
         )}
         {mode === 'fallback' && (
           <section className="loadingBox">
-            <h2>WebGL unavailable</h2>
-            <p>Explore the venue in the filmed tour.</p>
+            <h2><Ink>WebGL unavailable</Ink></h2>
+            <p><Ink>Explore the venue in the filmed tour.</Ink></p>
             <button className="primary" onClick={film}>
-              <Play /> Watch fly-through
+              <Play /> <Ink>Watch fly-through</Ink>
             </button>
           </section>
         )}
@@ -508,14 +512,14 @@ function App() {
             <section className={idx === 7 ? 'hud controlRoom' : 'hud'}>
               <div className="chapter" key={idx}>
                 <div className="eyebrow">
-                  <i /> {code(idx)} / 08
+                  <i /> <Ink>{code(idx) + ' / 08'}</Ink>
                 </div>
                 <ChapterTitle name={chapters[idx][1]} />
-                <p>{idx === 2 && sound ? 'Bass channel online' : chapters[idx][2]}</p>
+                <p><Ink>{idx === 2 && sound ? 'Bass channel online' : chapters[idx][2]}</Ink></p>
               </div>
               {control ? (
                 <button className="primary activate" onClick={activate}>
-                  Activate show <Arrow />
+                  <Ink>Activate show</Ink> <Arrow />
                 </button>
               ) : (
                 <button
@@ -534,12 +538,12 @@ function App() {
         )}
         {mode === 'show' && (
           <button className="replay" onClick={() => start()}>
-            Restart tour ↺
+            <Ink>Restart tour ↺</Ink>
           </button>
         )}
         {(mode === 'end' || mode === 'outro') && (
           <section className="endCard">
-            <h2 key={caption}>
+            <h2 key={caption}><Ink>
               {
                 [
                   "And that's just one experience.",
@@ -547,14 +551,14 @@ function App() {
                   "There's more to discover.",
                 ][caption]
               }
-            </h2>
+            </Ink></h2>
             {mode === 'end' && (
               <div>
                 <button className="primary" onClick={() => start()}>
-                  Replay experience <Arrow />
+                  <Ink>Replay experience</Ink> <Arrow />
                 </button>
                 <button className="textLink" onClick={film}>
-                  Watch fly-through
+                  <Ink>Watch fly-through</Ink>
                 </button>
               </div>
             )}
@@ -577,21 +581,21 @@ function App() {
           <div className="navContents">
             <div className="eyebrow">
               <i />
-              Explore the arena
+              <Ink>Explore the arena</Ink>
             </div>
             <div className="links">
               {chapters.slice(0, 8).map(([t, n], i) => (
                 <button key={t} onClick={() => start(i)}>
-                  <small>{code(i)}</small>
-                  {n}
+                  <small><Ink>{code(i)}</Ink></small>
+                  <Ink>{n}</Ink>
                   <Arrow />
                 </button>
               ))}
             </div>
             <div className="actions">
-              <button onClick={home}>Home</button>
+              <button onClick={home}><Ink>Home</Ink></button>
               <button onClick={film}>
-                <Play /> Watch fly-through
+                <Play /> <Ink>Watch fly-through</Ink>
               </button>
             </div>
           </div>
@@ -599,9 +603,9 @@ function App() {
         {overlay === 'film' &&
           (filmError ? (
             <p>
-              Film unavailable.{' '}
+              <Ink>Film unavailable.</Ink>{' '}
               <button className="textLink" onClick={() => start()}>
-                Enter the 3D venue
+                <Ink>Enter the 3D venue</Ink>
               </button>
             </p>
           ) : (
