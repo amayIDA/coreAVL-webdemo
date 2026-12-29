@@ -1,11 +1,12 @@
 import { mist, densityMap } from './haze'
 import { arraySpeakers } from './fixtures'
-import { desk } from './desk'
+import { lens } from './lens'
+import { track } from './track'
 import { towers } from './towers'
 import * as T from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { createCinema } from './cinema'
+import { loadSet, production } from './production'
 import { mix } from './audio'
 type Item = { obj: T.Object3D; base: T.Vector3; turn: T.Euler }
 const sat = (v: number) => Math.max(0, Math.min(1, v))
@@ -16,6 +17,8 @@ const state = (obj: T.Object3D): Item => ({
   turn: obj.rotation.clone(),
 })
 export type Controls = {
+  buttonX: number
+  buttonY: number
   time: number
   power: number
   paused: boolean
@@ -62,25 +65,26 @@ function beam(color: number, length: number, noise: T.Texture, clock: { value: n
 
 export async function createVenue(
   canvas: HTMLCanvasElement,
-  cinemaHost: HTMLDivElement,
   c: Controls,
   report: (n: number) => void,
 ) {
   const mobile = matchMedia('(pointer: coarse)').matches
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: !mobile,
+    antialias: false,
     powerPreference: 'high-performance',
     alpha: false,
   })
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(50, 1, 0.06, 110)
-  const [model, logo, path] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/arena.glb', (e) =>
-      report(Math.min(0.91, (e.loaded / (e.total || 17206772)) * 0.91)),
-    ),
+  const [model, logo, set] = await Promise.all([
+    new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .loadAsync('/arena.glb', (e) =>
+        report(Math.min(0.91, (e.loaded / (e.total || 17206772)) * 0.91)),
+      ),
     new T.ImageLoader().loadAsync('/logo.svg'),
-    fetch('/path.json').then((r) => r.json() as Promise<number[][]>),
+    loadSet(),
   ])
   // The portrait panels share a GLB material but have three different proportions.
   const displays = new Map<number, T.CanvasTexture>()
@@ -88,12 +92,12 @@ export async function createVenue(
     if (displays.has(aspect)) return displays.get(aspect)!
     const wide = aspect > 1
     const panel = document.createElement('canvas')
-    const w = panel.width = wide ? 2048 : 512
-    const h = panel.height = Math.round(w / aspect)
+    const w = (panel.width = wide ? 2048 : 512)
+    const h = (panel.height = Math.round(w / aspect))
     const g = panel.getContext('2d')!
     const wash = g.createLinearGradient(0, 0, 0, h)
     wash.addColorStop(0, '#090305')
-    wash.addColorStop(.76, '#600714')
+    wash.addColorStop(0.76, '#600714')
     wash.addColorStop(1, '#140206')
     g.fillStyle = wash
     g.fillRect(0, 0, w, h)
@@ -102,13 +106,16 @@ export async function createVenue(
       g.beginPath()
       for (let x = 0; x <= w; x += 2) {
         const u = x / w
-        g.lineTo(x, h * (.70 + i * .002 + .065 * Math.sin(12*u + i*.03) + .03 * Math.cos(26*u)))
+        g.lineTo(
+          x,
+          h * (0.7 + i * 0.002 + 0.065 * Math.sin(12 * u + i * 0.03) + 0.03 * Math.cos(26 * u)),
+        )
       }
       g.stroke()
     }
-    const size = wide ? w * .38 : w * .86
-    const logoHeight = size * logo.naturalHeight / logo.naturalWidth
-    g.drawImage(logo, (w - size) / 2, h * .36 - logoHeight / 2, size, logoHeight)
+    const size = wide ? w * 0.38 : w * 0.86
+    const logoHeight = (size * logo.naturalHeight) / logo.naturalWidth
+    g.drawImage(logo, (w - size) / 2, h * 0.36 - logoHeight / 2, size, logoHeight)
     const texture = new T.CanvasTexture(panel)
     texture.flipY = false
     texture.colorSpace = T.SRGBColorSpace
@@ -139,12 +146,9 @@ export async function createVenue(
     scene.add(l)
     return l
   })
-  const pans: Item[] = [],
-    tilts: Item[] = [],
-    joints: Item[] = [],
+  const joints: Item[] = [],
     tiles: T.Mesh[] = [],
     woofers: Item[] = []
-  const winches: { orb: T.Object3D; wire: T.Object3D; drop: number; x: number; z: number }[] = []
   const shafts: ReturnType<typeof beam>[] = []
   const lights = new Map<T.MeshStandardMaterial, { level: number; at: number }>()
   const groups = new Map<string, T.MeshStandardMaterial>()
@@ -157,14 +161,11 @@ export async function createVenue(
   const noise = densityMap(),
     updateMist = mist(scene, noise, time)
   const fans: T.InstancedMesh[] = []
-  const dynamic = /^(Robot|Motorized|Winch|Wash|Optical|Touch|Driver)/
+  const dynamic = /^(Robot|Motorized|Touch|Driver)/
   const obsolete: T.Object3D[] = []
   root.traverse((o) => {
-    // Keep both relay cabinets parallel to the stage wall. Their exported
-    // outward yaw compresses the logo at the edges of the wide show shot.
-    if (o.name.startsWith('Relay_screen') && o.children.length) o.rotation.y = 0
     if (
-      /^(Line_array|Rigging|Matrix_|Actuator|Monitor|Track|Key|Pot|Fader|Master_|Surface|Road_case)/.test(
+      /^(Line_array|Rigging|Matrix_|Actuator|Monitor|Track|Key|Pot|Fader|Master_|Surface|Road_case|Winch|Halo_|Hoist|Wash_pan|Relay_screen|Batten|Portal|Light_trim|Stage_deck|Riser|DJ_desk|Booth_fascia|Main_LED|Downstage_edge|Apron_lamps|Jog|Deck|Laser_engine)/.test(
         o.name,
       )
     )
@@ -172,54 +173,14 @@ export async function createVenue(
   })
   obsolete.forEach((o) => o.removeFromParent())
   arraySpeakers(scene)
-  const updateDesk = desk(scene),
-    updateTowers = towers(scene)
-  const sphere = new T.SphereGeometry(0.5, 48, 32)
-  const diffusion = new T.ShaderMaterial({
-    uniforms: { on: { value: 0 }, clock: time },
-    vertexShader: `varying vec3 N,V;varying float seed;
-   void main(){
-    mat4 mv=modelViewMatrix*instanceMatrix;
-    vec4 v=mv*vec4(position,1.);
-    V=-v.xyz;N=mat3(mv)*normal;
-    seed=dot(instanceMatrix[3].xz,vec2(.75,.51));
-    gl_Position=projectionMatrix*v;
-   }`,
-    fragmentShader: `varying vec3 N,V;varying float seed;uniform float on,clock;
-   void main(){
-    vec3 n=normalize(N),v=normalize(V);
-    float facing=max(0.,dot(n,v));
-    vec3 tint=mix(vec3(1.,.014,.028),vec3(1.,.72,.49),smoothstep(.3,1.,sin(seed+clock*1.32)));
-    float bulb=.26+.59*pow(facing,1.7)+.15*n.y;
-    float edge=pow(1.-facing,3.);
-    float reflection=pow(max(0.,dot(reflect(-v,n),normalize(vec3(-.6,.72,.35)))),29.);
-    vec3 col=tint*bulb+edge*vec3(.58,.14,.09)+reflection*.45;
-    gl_FragColor=vec4(col*on+vec3(.018,.005,.006)*bulb,1.);
-    #include <colorspace_fragment>
-   }`,
-  })
+  const updateTowers = towers(scene)
+  const updateSet = production(scene, set, logo, mobile)
+  const optics = lens(renderer, camera, mobile)
   root.updateMatrixWorld(true)
   root.traverse((o) => {
     const name = o.name
+    if (name === 'Performer') o.scale.setScalar(2.04)
 
-    if (name.startsWith('Wash_pan')) pans.push(state(o))
-    if (name.startsWith('Optical_tilt')) {
-      tilts.push(state(o))
-      const s = beam(
-        tilts.length % 3 === 0 ? scarlet : ivory,
-        o.parent!.position.y > 13 ? 26 : 14,
-        noise,
-        time,
-      )
-      shafts.push(s)
-      o.add(s)
-    }
-    if (name.startsWith('Winch_')) {
-      const orb = o.children.find((ch) => ch.name.startsWith('Diffuser'))!,
-        wire = o.children.find((ch) => ch.name.startsWith('Suspension'))!
-      if (orb && wire)
-        winches.push({ orb, wire, drop: orb.position.y, x: o.position.x, z: o.position.z })
-    }
     if (name.startsWith('Robot_joint')) joints.push(state(o))
     // Seat the wrist inside the 18 cm housing, behind the LED face.
     if (o.parent?.name.startsWith('Motorized_wrist') && name.startsWith('Robot_display')) {
@@ -227,14 +188,6 @@ export async function createVenue(
     }
     if (name.startsWith('Driver')) woofers.push(state(o))
     if (!(o instanceof T.Mesh) || !(o.material instanceof T.MeshStandardMaterial)) return
-    if (name.startsWith('Diffuser')) {
-      o.geometry = sphere
-      o.material = diffusion
-      const key = 'opal'
-      if (!motionGroups.has(key)) motionGroups.set(key, [])
-      motionGroups.get(key)!.push(o)
-      return
-    }
     let mat = o.material as T.MeshStandardMaterial
     if (name === 'Arena_slab') {
       mat = o.material = mat.clone()
@@ -257,6 +210,10 @@ export async function createVenue(
            float depth=1.-smoothstep(9.,11.,abs(floorPos.z));
            float grainLevel=texture2D(grain,floorPos.xz*vec2(1.5,.35)).r;
            outgoingLight*=(.09+.16*grainLevel)*(1.-.83*edge*depth);
+           float tunnel=smoothstep(15.,18.,floorPos.z)*(1.-smoothstep(2.7,3.7,abs(floorPos.x)));
+           float stripe=exp(-4.*abs(floorPos.x))+.3*exp(-2.*abs(abs(floorPos.x)-2.43));
+           float pools=pow(.5+.5*cos(1.63*(floorPos.z-21.25)),3.)*smoothstep(1.,2.8,abs(floorPos.x));
+           outgoingLight+=tunnel*(.36+.32*grainLevel)*(.013+stripe*vec3(.17,.002,.003)+pools*vec3(.11,.055,.029));
            #include <opaque_fragment>
          `,
           )
@@ -440,9 +397,27 @@ export async function createVenue(
     parent.add(orb)
     glows.push({ orb, at, strength })
   }
-  tilts.forEach(({ obj }, i) =>
-    bloom(obj, 4, v3(0, -0.41, 0), 2.1, 2.1, 0.96, i % 3 === 0 ? scarlet : ivory),
-  )
+  for (const [r, h, count] of [
+    [11.8, 14.04, 38],
+    [8.8, 13.1, 28],
+    [5.7, 12, 18],
+  ]) {
+    for (let j = 0; j < count; j += mobile ? 3 : 2) {
+      const angle = ((j + 0.5) * Math.PI * 2) / count
+      const x = r * Math.cos(angle)
+      const hue = Math.abs(x) > 5 && j % 3 === 0 && r > 6 ? ivory : scarlet
+      const s = beam(hue, 18, noise, time)
+      s.position.set(x, h - 0.48, -13.1 - r * Math.sin(angle))
+      scene.add(s)
+      shafts.push(s)
+      bloom(scene, 2, s.position, 2.4, 2.4, 0.74, hue)
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [25.4, 21.25, 17.7])
+      bloom(scene, -1, v3(side * 3.22, 3.17, z), 2.1, 2.1, 0.59, ivory)
+    bloom(scene, -1, v3(side * 2.44, 2.15, 17.19), 1.2, 6, 0.66, scarlet)
+  }
   for (const side of [-1, 1]) {
     for (let j = 0; j < 4; j++)
       bloom(scene, 5, v3(side * (10 + j * 1.48), 2, -11.3), 1.15, 6, 0.54, scarlet)
@@ -498,38 +473,12 @@ export async function createVenue(
     else size()
   }
   window.addEventListener('resize', resize)
-  const target = v3()
-  function updateCamera(t: number) {
-    const ft = Math.max(0, Math.min(path.length - 1, t * 24)),
-      index = Math.floor(ft),
-      a = path[index],
-      b = path[Math.min(index + 1, path.length - 1)]
-    const p = (j: number) => T.MathUtils.lerp(a[j], b[j], ft - index)
-    camera.position.set(p(0), p(2), -p(1))
-    target.set(p(3), p(5), -p(4))
-    const gallery = 1 - T.MathUtils.smoothstep(Math.abs(t - 29), 0, 3.4)
-    camera.position.z -= gallery * 0.86
-    target.y -= gallery * 0.37
-    target.x -= gallery * 2.39
-    camera.position.x -= gallery * 1.45
-    camera.position.y -=
-      2.2 * T.MathUtils.smoothstep(t, 42, 45) * (1 - T.MathUtils.smoothstep(t, 45, 50))
-    camera.lookAt(target)
-    camera.fov = T.MathUtils.clamp(
-      (2 * Math.atan(Math.tan((p(6) * Math.PI) / 360) / Math.max(1.08, camera.aspect)) * 180) /
-        Math.PI,
-      32,
-      88,
-    )
-    camera.updateProjectionMatrix()
-  }
-  updateCamera(0)
-  const cinema = createCinema(cinemaHost, c)
+  track(camera, 0)
   report(0.95)
   try {
     await renderer.compileAsync(scene, camera)
   } catch (error) {
-    cinema.dispose()
+    optics.dispose()
     clearTimeout(resizeTimer)
     window.removeEventListener('resize', resize)
     renderer.dispose()
@@ -539,18 +488,14 @@ export async function createVenue(
     prev = 0,
     elapsed = 0,
     power = 0,
-    amount = 0,
     slow = 0
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
     if (!c.visible) {
-      cinema.update(0)
       power = 0
-      amount = 0
       return
     }
     if (document.hidden || c.paused) {
-      cinema.update(0)
       return
     }
     const delta = (now - prev) / 1000
@@ -559,19 +504,19 @@ export async function createVenue(
     elapsed += dt
     const t = c.time
     power = T.MathUtils.damp(power, c.power, 5, dt)
-    amount = T.MathUtils.damp(amount, c.show ? 1 : 0, 4, dt)
+    const amount = T.MathUtils.smoothstep(t, 42, 44.7)
     const loudness = mix(t, c.show)
-    // Keep the music and lighting clock moving under the pre-rendered shots.
-    if (cinema.update(dt)) return
     if (delta > 0.044 && delta < 0.4) slow++
     else slow = Math.max(0, slow - 1)
     if (slow > 36 && renderer.getPixelRatio() > 0.8 && pixelBudget > 350000) {
-      pixelBudget = Math.max(350000, canvas.width * canvas.height * .72)
+      pixelBudget = Math.max(350000, canvas.width * canvas.height * 0.72)
       size()
       slow = 0
     }
     const a = c.reduced ? 0 : elapsed
-    updateCamera(t)
+    const shot = track(camera, t)
+    c.buttonX = shot.x
+    c.buttonY = shot.y
     const bass = c.reduced ? 0 : loudness > 0 ? loudness : 0.48 + 0.45 * Math.cos(4 * Math.PI * a)
     time.value = a
     beat.value = bass
@@ -598,6 +543,8 @@ export async function createVenue(
     })
     shafts.forEach((s, i) => {
       const on = sat((power - 2 - (i % 7) * 0.57) / 2)
+      s.rotation.x = -0.38 + 0.32 * Math.sin(a * 0.73 + i * 0.64)
+      s.rotation.z = (0.34 + 0.41 * amount) * Math.cos(a * 0.91 + i * 0.52)
       s.visible = on > 0.01
       s.material.uniforms.level.value = on * (0.56 + amount * 0.41 + bass * 0.22)
     })
@@ -608,23 +555,7 @@ export async function createVenue(
         Math.sign(beam.position.x) * (0.47 - (i % 3) * 0.36 + 0.32 * Math.sin(a * 1.51 + i * 0.46))
       beam.material.uniforms.level.value = amount * (0.51 + 0.57 * bass)
     })
-    pans.forEach(
-      ({ obj, turn }, i) =>
-        (obj.rotation.y = turn.y + (0.18 + 0.3 * amount) * Math.sin(a * 1.21 + i * 0.57)),
-    )
-    tilts.forEach(
-      ({ obj, turn }, i) => (obj.rotation.x = turn.x + 0.125 * Math.sin(a * 1.42 + i * 0.36)),
-    )
     woofers.forEach(({ obj, base }) => (obj.position.z = base.z + 0.029 * bass * sat(power - 10)))
-    winches.forEach(({ orb, wire, drop, x, z }) => {
-      const height =
-        drop +
-        sat(power - 13) *
-          (0.53 * Math.sin(a * 1.75 + x * 0.76 - z * 0.54) + c.x * Math.cos(z * 0.71) + c.y * 0.71)
-      orb.position.y = height
-      wire.position.y = height * 0.5
-      wire.scale.y = -height
-    })
     joints.forEach(
       ({ obj, turn }, i) =>
         (obj.rotation.z =
@@ -633,9 +564,8 @@ export async function createVenue(
             (i % 3 === 2 ? -1 : 0.5) *
             (0.32 * Math.sin(a + i * 0.5) + c.drag * 0.7)),
     )
-    updateDesk(a, power, bass, t > 34 && t < 45)
+    updateSet(c, a, power, bass, amount)
     updateTowers(a, power, c.drag)
-    diffusion.uniforms.on.value = sat((power - 13) * 0.65)
     tiles.forEach(
       (o, i) =>
         ((o.material as T.MeshStandardMaterial).emissiveIntensity =
@@ -657,7 +587,7 @@ export async function createVenue(
       meshes.forEach((o, i) => batch.setMatrixAt(i, o.matrixWorld))
       batch.instanceMatrix.needsUpdate = true
     }
-    renderer.render(scene, camera)
+    optics.render(scene, shot.mm, shot.focus, shot.fstop)
   }
   tick(performance.now())
   return () => {
@@ -665,7 +595,7 @@ export async function createVenue(
     clearTimeout(resizeTimer)
     window.removeEventListener('resize', resize)
     displays.forEach((texture) => texture.dispose())
-    cinema.dispose()
+    optics.dispose()
     renderer.dispose()
   }
 }

@@ -18,8 +18,7 @@ async function start(c: AudioContext) {
   bins = new Uint8Array(meter.frequencyBinCount)
   meter.connect(master).connect(c.destination)
 }
-// The Blender light cues start at track frame 218, following 16 frames of
-// button travel. Crossfade at activation regardless of time spent scrolling.
+// Let the musical lift at 9.08s land as the crane clears the desk.
 function cue(c: AudioContext, offset: number) {
   const now = c.currentTime
   if (playing) {
@@ -67,7 +66,7 @@ export function mix(position: number, peak: boolean) {
   // cumulative power used by the lights. Analyse before gain so visuals stay responsive.
   const volume = peak ? 0.30 : 0.15 * Math.min(1, Math.max(0, position / 41))
   if (volume > 0 && (!playing || peak !== inShow)) {
-    cue(ctx, peak ? (218 - 16) / 24 : 0)
+    cue(ctx, peak ? 9.08 - 2.25 : 0)
     inShow = peak
   }
   if (target !== volume) {

@@ -2,7 +2,6 @@ import React, { useState, useLayoutEffect, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { showSeconds } from './cinema'
 import { Ribbons } from './Ribbons'
 import { enable, silence } from './audio'
 import type { Controls } from './arena'
@@ -16,7 +15,7 @@ const chapters = [
   [0, 'The entrance', 'Scroll to power up the arena'],
   [8, 'Lighting', 'Scroll through the moving beams'],
   [11, 'Audio', 'Turn sound on to feel the bass'],
-  [16, 'Kinetic motion', 'Move sideways to vary the speed'],
+  [16, 'Kinetic motion', 'Move sideways to shift the wave'],
   [23, 'Mechatronics', 'Drag sideways to move the arms'],
   [29, 'LED towers', 'Drag sideways to rotate the towers'],
   [35, 'Immersive space', 'Move across the floor to guide the particles'],
@@ -61,6 +60,8 @@ type Mode = 'choice' | 'loading' | 'tour' | 'show' | 'outro' | 'end' | 'fallback
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const c: Controls = {
   time: 0,
+  buttonX: 0.5,
+  buttonY: 0.5,
   power: 0,
   paused: false,
   show: false,
@@ -93,7 +94,6 @@ function ChapterTitle({ name }: { name: string }) {
 
 function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const cinema = useRef<HTMLDivElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<Mode>('choice')
   const [load, setLoad] = useState(0)
@@ -202,7 +202,7 @@ function App() {
     const tl = gsap.timeline()
     tl.to(c, {
       time: 55,
-      duration: reduced ? 1 : showSeconds,
+      duration: reduced ? 1 : 12,
       ease: 'none',
       onUpdate: () => setIdx(c.time >= 53 ? 9 : 8),
     })
@@ -312,7 +312,7 @@ function App() {
         const { createVenue } = await import('./arena')
         report(0.04)
         if (disposed) return
-        cleanup = await createVenue(canvas.current!, cinema.current!, c, (value) => report(0.04 + value * 0.96))
+        cleanup = await createVenue(canvas.current!, c, (value) => report(0.04 + value * 0.96))
         if (disposed) return cleanup()
         await audioReady.current
         if (!disposed) report(1)
@@ -404,26 +404,17 @@ function App() {
         <canvas
           onClick={(e) => {
             if (!control) return
-            const film = cinema.current?.querySelector<HTMLVideoElement>('video[data-shot="console"]')
             const rect = e.currentTarget.getBoundingClientRect()
-            const x = e.clientX - rect.left - rect.width / 2
-            const y = e.clientY - rect.top - rect.height / 2
-            if (film && Number(film.style.opacity) > .5) {
-              // Match object-fit: cover, including the separate portrait camera.
-              const scale = Math.max(rect.width / film.videoWidth, rect.height / film.videoHeight)
-              const w = film.videoWidth * scale
-              const h = film.videoHeight * scale
-              const tall = h > w
-              if (Math.abs(x - w * (tall ? .035 : .12)) < w * (tall ? .24 : .16) &&
-                  Math.abs(y - h * (tall ? .025 : .07)) < h * (tall ? .09 : .18)) activate()
-            } else if (Math.abs(x) < rect.width * .14 && y > 0 && y < rect.height * .27) activate()
+            const x = e.clientX - rect.left - rect.width * c.buttonX
+            const y = e.clientY - rect.top - rect.height * c.buttonY
+            const radius = Math.max(40, Math.min(rect.width, rect.height * 1.9) * 0.16)
+            if (Math.hypot(x, y * 1.42) < radius) activate()
           }}
           ref={canvas}
           className={active ? 'visible' : ''}
           style={{ cursor: control ? 'pointer' : idx === 4 || idx === 5 ? 'grab' : 'auto' }}
           aria-label="Three-dimensional CORE AVL venue"
         />
-        <div ref={cinema} className="cinema" aria-hidden />
         <svg width="0" height="0" aria-hidden>
           <filter id="stageLight" colorInterpolationFilters="sRGB">
             <feColorMatrix values="0 .25 .75 0 0  1 .16 -.16 0 0  .92 .04 .04 0 0  0 0 0 1 0" />

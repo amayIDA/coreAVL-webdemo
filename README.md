@@ -28,17 +28,13 @@ Use the HTTP address printed by Vite. Opening index.html from the filesystem wil
 - Move over the suspended lights and particle field. Drag horizontally at the robots or LED towers. The left and right arrow keys adjust those installations as well.
 - At the control desk press Activate show or select the red control on the desk. The remaining camera path plays automatically. Replay resets the room. Escape dismisses an overlay or returns home.
 
-## Cinematic shots
+## Continuous camera
 
-The tour uses four silent Blender sequences in `public/cinema`. Each has a landscape 1280 × 720 and a separately rendered portrait 576 × 1024 camera. Use 24 fps H.264 with fast start. Only the current orientation loads. The kinetic shot loops forward and back. Pointer position adjusts the pan and playback speed. The console holds on frame 56 until activation. The finale starts with 16 frames of button travel followed by 192 frames of concert footage. Its soundtrack cue is aligned to Blender frame 218.
-
-The browser composites the clips over the interactive Three.js room. It stops drawing the room under fully opaque footage and keeps it available when a clip fails. The video elements use native inline playback. Reduced motion uses still frames. The GLB uses Meshopt compression and skips the crowd textures discarded by the real-time shader.
+One Three.js scene combines the existing arena, audience and interactive exhibits with the backstage tunnel, show controller and three-ring stage from CORE-AVL-Show.blend. The four camera compositions are connected by a reversible cubic track in src/track.ts. The lens pass samples the depth buffer for focus falloff. Portrait layouts center the switch. The stage reveal takes 12 seconds, shortened to one second for reduced motion. Only the optional standalone film uses a video player.
 
 ## Asset notes
 
-public/arena.glb is a reduced geometry export from the indoor CORE-AVL-Studio.blend. public/path.json contains the sampled Blender positions, targets and horizontal field of view. Samples run at 24 Hz with the end point at 55 seconds. The renderer converts Z-up coordinates to Y-up. The live version uses instancing, GPU crowd motion and additive light shafts. Reflections, lighting and crowd details differ from Blender. The logo and soundtrack (blesksound-event-590789.mp3) were supplied for this project. The complete track loops from the first scroll with sound enabled. See CREDITS.md for character sources.
-
-The interactive version replaces the exported PA, mixer and LED wall at load time. The desk uses a simulated display when muted and reads the master spectrum when sound is enabled. Its power switch triggers the show. Faders and encoders are visual details. The LED towers and kinetic diffusers use custom shaders. The stage uses a shared procedural noise texture for drifting mist and light shafts. The camera is adjusted around the towers and descends closer to the audience during the reveal.
+public/arena.glb uses Meshopt compression. public/production.bin stores gzip-compressed indexed Blender geometry grouped by material. From Blender, run tools/export-set.py with the four-scene CORE-AVL-Show.blend open to regenerate it. The 616 winches use instanced geometry, and the LED panels share a procedural shader. The console meters use the audio spectrum or simulated levels when silent. The logo and soundtrack (blesksound-event-590789.mp3) were supplied for this project. See CREDITS.md for character sources.
 
 ## Verification
 
